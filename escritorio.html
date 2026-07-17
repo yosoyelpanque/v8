@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario Pro v8.18 - Centro de Reportes (PC Edition)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; transition: background-color: 0.3s; }
+        .glass-effect { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1); }
+        .btn-gradient { background-image: linear-gradient(to right, #6366f1, #8b5cf6, #a855f7); color: white; transition: all 0.3s ease; background-size: 200% auto; }
+        .btn-gradient:hover { background-position: right center; transform: translateY(-2px); box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4); }
+        .tab-btn.active { border-color: #6366f1; color: #6366f1; font-weight: 700; border-bottom-width: 4px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.4s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+        .modal-overlay.show { opacity: 1; pointer-events: auto; }
+        .modal-content { transform: scale(0.95); transition: transform 0.2s; }
+        .modal-overlay.show .modal-content { transform: scale(1); }
+        #tabs-container-wrapper { position: sticky; top: 0; z-index: 50; background-color: rgba(243, 244, 246, 0.95); backdrop-filter: blur(8px); padding-top: 10px; }
+
+        /* Print Engine Styles */
+        #print-view-container { display: none; color: #000; }
+        .print-page { width: 100%; height: auto; page-break-before: auto; page-break-after: auto; page-break-inside: auto; font-family: Arial, sans-serif; font-size: 10pt; line-height: 1.3; padding: 0; margin: 0; }
+        .print-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #ccc; padding-bottom: 1em; margin-bottom: 0.5em; }
+        .print-header img { max-height: 50px; max-width: 150px; }
+        .print-header-titles { text-align: center; flex-grow: 1; }
+        .print-header-titles h1 { margin: 0; font-size: 1.3em; font-weight: bold; }
+        .print-header-titles h2, .print-header-titles p { margin: 0; font-size: 0.9em; font-weight: normal; color: #555; }
+        .print-header-date { font-size: 0.9em; text-align: right; white-space: nowrap; }
+        .print-signatures { display: flex; justify-content: space-around; margin-top: 60px; page-break-inside: avoid; }
+        .print-signature-box { text-align: center; width: 45%; }
+        .print-signature-line { border-bottom: 1px solid #000; margin-bottom: 0.5em; height: 2em; }
+        .print-table { width: 100%; border-collapse: collapse; margin-top: 15px; table-layout: fixed; font-size: 7pt; counter-reset: row-num; }
+        .print-table th, .print-table td { border: 1px solid #ccc; padding: 4px; text-align: left; white-space: normal; height: auto; min-height: 3.2em; overflow: visible; text-overflow: clip; line-height: 1.3; word-wrap: break-word; vertical-align: top; }
+        .print-table th { background-color: #f2f2f2; border-bottom: 2px solid #999; font-weight: bold; }
+        .print-table tbody tr { counter-increment: row-num; page-break-inside: avoid; }
+        .print-table td.col-num { width: 3em; text-align: right; padding-right: 0.5em; }
+        .print-table td.col-num::before { content: counter(row-num) "."; }
+        .print-table th.col-num { width: 3em; } .print-table th.col-clave { width: 55px; } .print-table th.col-desc { width: 120px; } .print-table th.col-marca { width: 60px; } .print-table th.col-modelo { width: 60px; } .print-table th.col-serie { width: 90px; } .print-table th.col-area { width: 90px; } .print-table th.col-usuario { width: 100px; } .print-table th.col-status { width: 70px; }
+        .print-main-text { text-align: justify; padding-bottom: 15px; margin-bottom: 15px; }
+        .print-footer-count { text-align: right; font-weight: bold; margin-top: 1em; }
+        
+        @media print {
+            html, body { height: auto !important; min-height: 100% !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; background: white !important; }
+            body > * { display: none !important; }
+            #print-view-container { display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important; height: auto !important; overflow: visible !important; z-index: 9999 !important; margin: 0 !important; padding: 0 !important; }
+            .print-page { display: none; }
+            .print-page.active { display: block !important; position: relative !important; width: 100% !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 40px !important; box-sizing: border-box !important; page-break-inside: auto !important; }
+            tr { page-break-inside: avoid !important; break-inside: avoid !important; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- OVERLAYS & MODALS -->
+    <div id="loading-overlay" class="modal-overlay" style="z-index: 2000;">
+        <div class="text-white text-xl font-bold text-center bg-gray-900 bg-opacity-80 p-6 rounded-2xl shadow-2xl">
+            <i class="fa-solid fa-spinner fa-spin fa-3x mb-4"></i>
+            <p id="loading-text" class="text-lg">Procesando...</p>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[1001] space-y-2"></div>
+
+    <div id="ask-adicionales-modal" class="modal-overlay" style="z-index: 1100;">
+        <div class="modal-content bg-white p-6 rounded-xl shadow-2xl w-full max-w-sm text-center border-t-4 border-indigo-500">
+            <h3 class="text-2xl font-black mb-2 text-indigo-900">Resguardo Individual</h3>
+            <p class="text-gray-600 mb-6 font-medium">¿Deseas agregar los bienes adicionales de este usuario al resguardo?</p>
+            <div class="flex flex-col gap-3">
+                <button id="btn-no-adicionales" class="py-3 rounded-xl text-gray-700 bg-gray-100 hover:bg-gray-200 font-bold transition-colors">No (Solo Inventario Original)</button>
+                <button id="btn-si-adicionales" class="py-3 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold shadow-md transition-colors">Sí (Inventario + Adicionales)</button>
+            </div>
+            <button id="ask-cancel-btn" class="mt-4 text-sm font-bold text-gray-400 hover:text-gray-600 underline">Cancelar</button>
+        </div>
+    </div>
+
+    <div id="preprint-edit-modal" class="modal-overlay" style="z-index: 1150;">
+        <div class="modal-content bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg border-t-4 border-indigo-500 h-[90vh] flex flex-col">
+            <h3 id="preprint-title" class="text-2xl font-black mb-2 text-indigo-900 flex-shrink-0">Preparar Impresión</h3>
+            <p class="text-gray-500 mb-4 font-medium text-sm flex-shrink-0 border-b pb-3">Puedes editar los siguientes campos antes de generar el documento final.</p>
+            
+            <div class="flex-grow overflow-y-auto pr-2 space-y-4" id="preprint-fields-container">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Fecha del Reporte:</label>
+                    <input type="text" id="preprint-date" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:border-indigo-500 font-medium">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Nombre Completo del Área:</label>
+                    <input type="text" id="preprint-area" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:border-indigo-500 font-medium">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Responsable del Área (RECIBE):</label>
+                    <input type="text" id="preprint-responsable" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:border-indigo-500 font-medium">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Firma de Conformidad (USUARIO):</label>
+                    <input type="text" id="preprint-usuario" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:border-indigo-500 font-medium">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Cargo de Quien recibe:</label>
+                    <input type="text" id="preprint-cargo" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:border-indigo-500 font-medium">
+                </div>
+                
+                <div class="pt-4 border-t border-gray-200">
+                    <p class="text-sm font-bold text-gray-700 mb-2">Líneas de Firma a Imprimir:</p>
+                    <div class="flex gap-4">
+                        <label class="flex items-center text-sm cursor-pointer font-medium text-gray-600">
+                            <input type="checkbox" id="preprint-show-entrega" checked class="mr-2 rounded w-4 h-4 text-indigo-600">
+                            Firma 1 (Entrega / Realiza)
+                        </label>
+                        <label class="flex items-center text-sm cursor-pointer font-medium text-gray-600">
+                            <input type="checkbox" id="preprint-show-recibe" checked class="mr-2 rounded w-4 h-4 text-indigo-600">
+                            Firma 2 (Recibe / Responsable)
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-3 mt-4 pt-4 border-t flex-shrink-0">
+                <button id="preprint-cancel-btn" class="px-5 py-2.5 rounded-xl text-gray-700 bg-gray-200 hover:bg-gray-300 font-bold transition-colors">Cancelar</button>
+                <button id="preprint-confirm-btn" class="px-5 py-2.5 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold shadow-md transition-colors"><i class="fa-solid fa-print mr-2"></i>Confirmar y Generar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="item-details-modal" class="modal-overlay">
+        <div class="modal-content bg-white p-6 rounded-xl shadow-2xl w-full max-w-md">
+            <h3 id="item-details-title" class="text-xl font-black mb-4 text-indigo-900 border-b pb-2">Detalles del Bien</h3>
+            <div id="item-details-content" class="space-y-3 text-gray-700"></div>
+            <div class="flex justify-end mt-6 border-t pt-4">
+                <button id="item-details-close-btn" class="px-5 py-2.5 rounded-xl text-gray-700 bg-gray-200 hover:bg-gray-300 font-bold">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NÚCLEO DE IMPRESIÓN -->
+    <div id="print-view-container" aria-hidden="true">
+        <!-- 1. RESGUARDO INDIVIDUAL Y GLOBAL ADICIONALES -->
+        <div id="print-resguardo" class="print-page">
+            <header class="print-header">
+                <img src="logo.png" alt="Logo">
+                <div class="print-header-titles">
+                    <h1 id="print-resguardo-title">Resguardo Individual</h1>
+                    <p>Dirección de Almacén e Inventarios</p>
+                    <h2 id="print-resguardo-area" class="font-bold mt-1"></h2>
+                </div>
+                <div class="print-header-date" id="print-resguardo-date"></div>
+            </header>
+            
+            <p id="print-resguardo-text" class="print-main-text"></p>
+            
+            <table class="print-table" id="print-resguardo-table">
+                <thead>
+                    <tr>
+                        <th class="col-num">#</th>
+                        <th class="col-clave">Clave Única</th>
+                        <th class="col-desc">Descripción</th>
+                        <th class="col-marca">Marca</th>
+                        <th class="col-modelo">Modelo</th>
+                        <th class="col-serie">Serie</th>
+                        <th class="col-area">Área Orig/Proc</th>
+                        <th class="col-usuario">Usuario</th>
+                        <th class="col-status">Tipo de Bien</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            
+            <p id="print-resguardo-count" class="print-footer-count"></p>
+            <p id="print-resguardo-note" class="font-bold text-xs mt-2 italic"></p>
+            
+            <div class="print-signatures" id="print-resguardo-signatures">
+                <div class="print-signature-box" id="print-box-entrega">
+                    <div class="print-signature-line"></div>
+                    <span id="print-resguardo-entrega-name" class="font-bold"></span><br>
+                    <span>Responsable del Área (Entrega)</span>
+                </div>
+                <div class="print-signature-box" id="print-box-recibe">
+                    <div class="print-signature-line"></div>
+                    <span id="print-resguardo-recibe-name" class="font-bold"></span><br>
+                    <span id="print-resguardo-recibe-cargo"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. REPORTES PENDIENTES -->
+        <div id="print-simple-pending" class="print-page">
+            <header class="print-header">
+                <img src="logo.png" alt="Logo">
+                <div class="print-header-titles">
+                    <h1 id="print-pending-title">Bienes Pendientes por Ubicar o Aclarar</h1>
+                    <p>Dirección de Almacén e Inventarios</p>
+                    <h2 id="print-pending-area" class="font-bold mt-1"></h2>
+                </div>
+                <div class="print-header-date" id="print-pending-date"></div>
+            </header>
+
+            <table class="print-table" id="print-pending-table">
+                <thead>
+                    <tr>
+                        <th class="col-num">#</th>
+                        <th class="col-clave">Clave Única</th>
+                        <th class="col-desc">Descripción</th>
+                        <th class="col-marca">Marca</th>
+                        <th class="col-modelo">Modelo</th>
+                        <th class="col-serie">Serie</th>
+                        <th class="col-area">Área Orig/Proc</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+            <p id="print-pending-count" class="print-footer-count"></p>
+
+            <div class="print-signatures" id="print-pending-signatures">
+                <div class="print-signature-box" id="print-pending-box-entrega">
+                    <div class="print-signature-line"></div>
+                    <span id="print-pending-entrega-name" class="font-bold"></span><br>
+                    <span>Responsable del Área (Entrega)</span>
+                </div>
+                <div class="print-signature-box" id="print-pending-box-recibe">
+                    <div class="print-signature-line"></div>
+                    <span id="print-pending-recibe-name" class="font-bold"></span><br>
+                    <span id="print-pending-recibe-cargo"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. NOTAS ACTIVAS -->
+        <div id="print-active-notes" class="print-page">
+            <header class="print-header">
+                <img src="logo.png" alt="Logo">
+                <div class="print-header-titles">
+                    <h1>Reporte de Notas Activas y Observaciones</h1>
+                    <p>Dirección de Almacén e Inventarios</p>
+                </div>
+                <div class="print-header-date" id="print-notes-date"></div>
+            </header>
+            
+            <table class="print-table" id="print-notes-table">
+                <thead>
+                    <tr>
+                        <th class="col-clave" style="width:70px;">Clave</th>
+                        <th class="col-desc">Descripción / Serie</th>
+                        <th class="col-area">Usuario / Área</th>
+                        <th style="width: 250px;">Observación / Nota</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <p id="print-notes-count" class="print-footer-count"></p>
+        </div>
+    </div>
+    
+    <!-- UI PRINCIPAL -->
+    <header class="p-4 bg-white border-b border-gray-200 flex items-center justify-between shadow-sm z-10 flex-shrink-0">
+        <div class="flex items-center space-x-4">
+            <img src="logo.png" alt="Logo" class="h-10 object-contain" onerror="this.style.display='none'">
+            <div>
+                <h2 class="text-xl font-black text-indigo-900 leading-none">Inventario Pro</h2> 
+                <p class="text-[11px] font-bold text-gray-500 uppercase tracking-widest">Centro de Reportes (Solo Lectura)</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <button id="refresh-data-btn" class="py-2.5 px-4 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors font-bold text-sm shadow-sm border border-blue-200">
+                <i class="fa-solid fa-sync mr-2"></i>Sincronizar Datos
+            </button>
+        </div>
+    </header>
+
+    <div id="tabs-container-wrapper" class="w-full px-4 flex-shrink-0">
+        <nav id="tabs-container" class="flex flex-wrap gap-2 border-b-2 border-gray-300">
+            <button data-tab="dashboard" class="tab-btn active px-4 py-3 text-sm font-bold text-gray-500 hover:text-indigo-600 transition-colors bg-white rounded-t-lg shadow-sm border-t-2 border-x-2 border-transparent hover:bg-gray-50"><i class="fa-solid fa-chart-pie mr-2"></i>Resumen General</button>
+            <button data-tab="reports" class="tab-btn px-4 py-3 text-sm font-bold text-gray-500 hover:text-indigo-600 transition-colors bg-white rounded-t-lg shadow-sm border-t-2 border-x-2 border-transparent hover:bg-gray-50"><i class="fa-solid fa-file-signature mr-2"></i>Reportes y Actas</button>
+            <button data-tab="notes" class="tab-btn px-4 py-3 text-sm font-bold text-gray-500 hover:text-indigo-600 transition-colors bg-white rounded-t-lg shadow-sm border-t-2 border-x-2 border-transparent hover:bg-gray-50"><i class="fa-solid fa-clipboard-check mr-2"></i>Gestor de Notas</button>
+            <button data-tab="consultas" class="tab-btn px-4 py-3 text-sm font-bold text-gray-500 hover:text-indigo-600 transition-colors bg-white rounded-t-lg shadow-sm border-t-2 border-x-2 border-transparent hover:bg-gray-50"><i class="fa-solid fa-magnifying-glass mr-2"></i>Consultas Rápidas</button>
+            <button data-tab="settings" class="tab-btn ml-auto px-4 py-3 text-sm font-bold text-gray-500 hover:text-indigo-600 transition-colors bg-white rounded-t-lg shadow-sm border-t-2 border-x-2 border-transparent hover:bg-gray-50"><i class="fa-solid fa-gear"></i> Base de Datos</button>
+        </nav>
+    </div>
+
+    <main class="flex-grow overflow-y-auto p-4 bg-gray-100">
+        <!-- 1. DASHBOARD TAB -->
+        <div id="dashboard-tab" class="tab-content active h-full max-w-6xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div class="p-6 rounded-2xl shadow-md bg-white border-t-4 border-indigo-500 text-center">
+                    <h3 class="text-sm font-black text-gray-400 uppercase tracking-widest mb-1">Total Bienes</h3>
+                    <p id="total-items" class="text-4xl font-extrabold text-indigo-900">0</p>
+                </div>
+                <div class="p-6 rounded-2xl shadow-md bg-white border-t-4 border-green-500 text-center">
+                    <h3 class="text-sm font-black text-gray-400 uppercase tracking-widest mb-1">Ubicados</h3>
+                    <p id="located-items" class="text-4xl font-extrabold text-green-600">0</p>
+                </div>
+                <div class="p-6 rounded-2xl shadow-md bg-white border-t-4 border-red-500 text-center">
+                    <h3 class="text-sm font-black text-gray-400 uppercase tracking-widest mb-1">Pendientes</h3>
+                    <p id="pending-items" class="text-4xl font-extrabold text-red-500">0</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="p-6 rounded-2xl shadow-md bg-white">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800 border-b pb-2"><i class="fa-solid fa-list-check text-indigo-500 mr-2"></i>Avance por Área</h3>
+                    <div id="area-progress-container" class="space-y-4 pr-2 max-h-64 overflow-y-auto"></div>
+                </div>
+                <div class="p-6 rounded-2xl shadow-md bg-white">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800 border-b pb-2"><i class="fa-solid fa-plus-circle text-yellow-500 mr-2"></i>Bienes Adicionales</h3>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-medium text-gray-600">Total Encontrados:</span>
+                        <span id="additional-items-count" class="text-2xl font-black text-indigo-600">0</span>
+                    </div>
+                    <div id="general-stats" class="text-sm text-gray-600 mt-4 bg-gray-50 p-4 rounded-xl border border-gray-200 h-40 overflow-y-auto"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. REPORTES TAB -->
+        <div id="reports-tab" class="tab-content h-full max-w-6xl mx-auto">
+            <div class="bg-white p-6 rounded-2xl shadow-md border-t-4 border-indigo-600">
+                <h3 class="text-xl font-black mb-4 text-indigo-900 border-b pb-3"><i class="fa-solid fa-file-pdf mr-2"></i>Generación de Actas y Exportación</h3>
+                
+                <div class="flex flex-col sm:flex-row gap-4 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Filtrar por Área</label>
+                        <select id="report-area-filter" class="w-full rounded-lg border-2 border-gray-300 p-2 font-medium focus:border-indigo-500 outline-none"></select>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Filtrar por Usuario</label>
+                        <select id="report-user-filter" class="w-full rounded-lg border-2 border-gray-300 p-2 font-medium focus:border-indigo-500 outline-none">
+                            <option value="all">Todos los usuarios</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <button data-report-type="individual_resguardo" class="report-btn py-4 px-4 rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 font-bold shadow-md transition-transform hover:-translate-y-1 text-left flex flex-col justify-center">
+                        <span class="text-sm opacity-80 font-normal"><i class="fa-solid fa-user-check mr-1"></i>Reporte PDF</span>
+                        <span class="text-lg">Resguardo Individual</span>
+                    </button>
+                    
+                    <button data-report-type="adicionales_global" class="report-btn py-4 px-4 rounded-xl text-white bg-purple-600 hover:bg-purple-700 font-bold shadow-md transition-transform hover:-translate-y-1 text-left flex flex-col justify-center">
+                        <span class="text-sm opacity-80 font-normal"><i class="fa-solid fa-plus-circle mr-1"></i>Reporte PDF</span>
+                        <span class="text-lg">Adicionales Global</span>
+                    </button>
+                    
+                    <button data-report-type="simple_pending" class="report-btn py-4 px-4 rounded-xl text-white bg-red-600 hover:bg-red-700 font-bold shadow-md transition-transform hover:-translate-y-1 text-left flex flex-col justify-center">
+                        <span class="text-sm opacity-80 font-normal"><i class="fa-solid fa-clock mr-1"></i>Reporte PDF</span>
+                        <span class="text-lg">Bienes Pendientes</span>
+                    </button>
+
+                    <button data-report-type="active_notes" class="report-btn py-4 px-4 rounded-xl text-white bg-yellow-500 hover:bg-yellow-600 font-bold shadow-md transition-transform hover:-translate-y-1 text-left flex flex-col justify-center text-yellow-900">
+                        <span class="text-sm opacity-80 font-normal"><i class="fa-solid fa-clipboard-list mr-1"></i>Reporte PDF</span>
+                        <span class="text-lg">Imprimir Notas Activas</span>
+                    </button>
+
+                    <button id="export-xlsx-btn" class="md:col-span-2 py-4 px-4 rounded-xl text-white bg-emerald-600 hover:bg-emerald-700 font-bold shadow-md transition-transform hover:-translate-y-1 text-center border-b-4 border-emerald-800">
+                        <i class="fa-solid fa-file-excel mr-2 text-2xl"></i><br>Exportar Toda la Información a Excel (XLSX)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. GESTOR DE NOTAS TAB -->
+        <div id="notes-tab" class="tab-content h-full max-w-6xl mx-auto flex flex-col gap-6">
+            <div class="bg-white p-6 rounded-2xl shadow-md border-l-4 border-yellow-500 flex-grow">
+                <div class="flex justify-between items-end mb-4">
+                    <div>
+                        <h3 class="text-xl font-black text-yellow-800"><i class="fa-solid fa-clipboard-list mr-2"></i>Notas Activas y Regularizaciones</h3>
+                        <p class="text-sm text-gray-500 mt-1">Aquí se enlistan las notas manuales y los bienes encontrados fuera de su área original.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Clave</th>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Descripción / Serie</th>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Observación / Nota</th>
+                                <th class="px-4 py-3 text-center font-bold text-gray-600 uppercase w-24">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="active-notes-list" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="bg-white p-6 rounded-2xl shadow-md border-l-4 border-gray-400">
+                <h3 class="text-xl font-black mb-2 text-gray-700"><i class="fa-solid fa-box-archive mr-2"></i>Historial de Notas Resueltas</h3>
+                <div class="overflow-x-auto border border-gray-200 rounded-xl max-h-64 overflow-y-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 sticky top-0">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Clave</th>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Nota Original</th>
+                                <th class="px-4 py-3 text-center font-bold text-gray-600 uppercase w-24">Restaurar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="archived-notes-list" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. CONSULTAS TAB (Read Only) -->
+        <div id="consultas-tab" class="tab-content h-full max-w-6xl mx-auto flex flex-col h-[85vh]">
+            <div class="bg-white p-4 rounded-t-2xl shadow-md border-b border-gray-200">
+                <div class="relative">
+                    <input type="text" id="consulta-search-input" placeholder="Buscar cualquier bien por clave, descripción, serie, marca..." class="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-indigo-100 focus:border-indigo-500 outline-none text-lg font-medium bg-gray-50">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-indigo-400 text-xl"></i>
+                </div>
+            </div>
+            <div class="flex-grow bg-white shadow-md rounded-b-2xl overflow-hidden flex flex-col">
+                <div class="overflow-x-auto flex-grow">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-100 sticky top-0">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Clave</th>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Descripción</th>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Serie</th>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Usuario Asignado</th>
+                                <th class="px-4 py-3 text-left font-bold text-gray-600 uppercase">Ubicación</th>
+                                <th class="px-4 py-3 text-center font-bold text-gray-600 uppercase">Estado</th>
+                                <th class="px-4 py-3 text-center font-bold text-gray-600 uppercase">Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody id="consultas-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. AJUSTES TAB -->
+        <div id="settings-tab" class="tab-content h-full max-w-4xl mx-auto">
+            <div class="bg-white p-8 rounded-2xl shadow-md border-2 border-red-100 text-center">
+                <i class="fa-solid fa-server text-5xl text-gray-400 mb-4"></i>
+                <h3 class="text-2xl font-black mb-2 text-gray-800">Administración de Base de Datos</h3>
+                <p class="text-gray-500 mb-6">Utiliza estas herramientas para respaldar la información de este dispositivo o limpiar el sistema para iniciar una nueva auditoría.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <button id="export-session-btn" class="py-4 rounded-xl text-white bg-blue-500 hover:bg-blue-600 font-bold text-lg shadow-md transition-colors"><i class="fa-solid fa-download mr-2"></i>Respaldar a ZIP</button>
+                    <button id="clear-session-btn" class="py-4 rounded-xl text-red-700 bg-red-100 hover:bg-red-200 border-2 border-red-300 font-bold text-lg shadow-sm transition-colors"><i class="fa-solid fa-trash-can mr-2"></i>Borrar Base de Datos</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        let state = {
+            inventory: [], additionalItems: [], resguardantes: [], 
+            areaNames: {}, areas: [], notes: {}, photos: {}, 
+            archivedNotes: {}
+        };
+        
+        let pendingPrintType = '';
+
+        const elements = {
+            loadingOverlay: document.getElementById('loading-overlay'),
+            tabsContainer: document.getElementById('tabs-container'),
+            tabContents: document.querySelectorAll('.tab-content'),
+            toastContainer: document.getElementById('toast-container'),
+            refreshBtn: document.getElementById('refresh-data-btn'),
+            
+            // Dashboard
+            totalItems: document.getElementById('total-items'),
+            locatedItems: document.getElementById('located-items'),
+            pendingItems: document.getElementById('pending-items'),
+            additionalCount: document.getElementById('additional-items-count'),
+            areaProgress: document.getElementById('area-progress-container'),
+            generalStats: document.getElementById('general-stats'),
+            
+            // Reports
+            reportAreaFilter: document.getElementById('report-area-filter'),
+            reportUserFilter: document.getElementById('report-user-filter'),
+            reportBtns: document.querySelectorAll('.report-btn'),
+            exportXlsxBtn: document.getElementById('export-xlsx-btn'),
+
+            // Notes
+            activeNotesList: document.getElementById('active-notes-list'),
+            archivedNotesList: document.getElementById('archived-notes-list'),
+
+            // Consultas
+            consultaSearch: document.getElementById('consulta-search-input'),
+            consultasTable: document.getElementById('consultas-table-body'),
+
+            // Settings
+            exportBtn: document.getElementById('export-session-btn'),
+            clearBtn: document.getElementById('clear-session-btn'),
+
+            // Modals
+            askAdicionalesModal: {
+                modal: document.getElementById('ask-adicionales-modal'),
+                btnNo: document.getElementById('btn-no-adicionales'),
+                btnSi: document.getElementById('btn-si-adicionales'),
+                btnCancel: document.getElementById('ask-cancel-btn')
+            },
+            preprintModal: {
+                modal: document.getElementById('preprint-edit-modal'),
+                title: document.getElementById('preprint-title'),
+                dateInput: document.getElementById('preprint-date'),
+                areaInput: document.getElementById('preprint-area'),
+                responsableInput: document.getElementById('preprint-responsable'),
+                usuarioInput: document.getElementById('preprint-usuario'),
+                cargoInput: document.getElementById('preprint-cargo'),
+                showEntrega: document.getElementById('preprint-show-entrega'),
+                showRecibe: document.getElementById('preprint-show-recibe'),
+                confirmBtn: document.getElementById('preprint-confirm-btn'),
+                cancelBtn: document.getElementById('preprint-cancel-btn')
+            },
+            itemDetailsModal: {
+                modal: document.getElementById('item-details-modal'),
+                content: document.getElementById('item-details-content'),
+                closeBtn: document.getElementById('item-details-close-btn')
+            }
+        };
+
+        const photoDB = {
+            db: null,
+            init: function() {
+                return new Promise((resolve, reject) => {
+                    const request = indexedDB.open('InventarioProPhotosDB', 3); 
+                    request.onupgradeneeded = (event) => {
+                        const db = event.target.result;
+                        if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
+                        if (!db.objectStoreNames.contains('layoutImages')) db.createObjectStore('layoutImages');
+                        if (!db.objectStoreNames.contains('appData')) db.createObjectStore('appData');
+                    };
+                    request.onsuccess = (event) => { this.db = event.target.result; resolve(); };
+                    request.onerror = (event) => { reject(event.target.errorCode); };
+                });
+            },
+            getItem: function(storeName, key) {
+                return new Promise((resolve, reject) => {
+                    if (!this.db) return reject('DB not initialized');
+                    const transaction = this.db.transaction([storeName], 'readonly');
+                    const store = transaction.objectStore(storeName);
+                    const request = store.get(key);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = (event) => reject(event.target.error);
+                });
+            },
+            setItem: function(storeName, key, value) {
+                return new Promise((resolve, reject) => {
+                    if (!this.db) return reject('DB not initialized');
+                    const transaction = this.db.transaction([storeName], 'readwrite');
+                    const store = transaction.objectStore(storeName);
+                    const request = store.put(value, key);
+                    request.onsuccess = () => resolve();
+                    request.onerror = (event) => reject(event.target.error);
+                });
+            },
+            getAllItems: function(storeName) {
+                return new Promise((resolve, reject) => {
+                    if (!this.db) return reject('DB not initialized');
+                    const transaction = this.db.transaction([storeName], 'readonly');
+                    const store = transaction.objectStore(storeName);
+                    const kReq = store.getAllKeys();
+                    const vReq = store.getAll();
+                    Promise.all([
+                        new Promise(r => { kReq.onsuccess = () => r(kReq.result); }),
+                        new Promise(r => { vReq.onsuccess = () => r(vReq.result); })
+                    ]).then(([keys, vals]) => resolve(keys.map((k,i) => ({key: k, value: vals[i]}))));
+                });
+            }
+        };
+
+        async function safeSaveState(modifierFunction) {
+            try {
+                let currentState = await photoDB.getItem('appData', 'mainState');
+                if (!currentState) currentState = state;
+                modifierFunction(currentState);
+                await photoDB.setItem('appData', 'mainState', currentState);
+                state = currentState; 
+            } catch(e) { console.error("Error saving safely", e); }
+        }
+
+        async function refreshData() {
+            elements.loadingOverlay.classList.add('show');
+            try {
+                const loaded = await photoDB.getItem('appData', 'mainState');
+                if(loaded) {
+                    state = { ...state, ...loaded };
+                    if(!state.archivedNotes) state.archivedNotes = {};
+                    populateFilters();
+                    renderAll();
+                } else {
+                    showToast('No hay base de datos compartida. Inicia desde la tableta.', 'warning');
+                }
+            } catch(e) { showToast('Error al cargar datos', 'error'); }
+            elements.loadingOverlay.classList.remove('show');
+        }
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const bgColor = type === 'error' ? 'bg-red-500' : (type === 'warning' ? 'bg-yellow-500' : 'bg-green-500');
+            toast.className = `p-4 rounded-xl text-white shadow-xl font-bold transition-all duration-300 transform translate-y-2 opacity-0 ${bgColor}`;
+            toast.textContent = message;
+            elements.toastContainer.appendChild(toast);
+            setTimeout(() => toast.classList.remove('translate-y-2', 'opacity-0'), 10);
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                toast.addEventListener('transitionend', () => toast.remove());
+            }, 3000);
+        }
+
+        function changeTab(tabName) {
+            elements.tabContents.forEach(tab => tab.classList.remove('active'));
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tabName);
+                btn.classList.toggle('border-transparent', btn.dataset.tab !== tabName);
+                if(btn.dataset.tab === tabName) btn.classList.add('border-indigo-600');
+            });
+
+            if (tabName === 'dashboard') renderDashboard();
+            if (tabName === 'notes') renderNotesManager();
+            if (tabName === 'consultas') { elements.consultaSearch.value=''; renderConsultas(); elements.consultaSearch.focus(); }
+        }
+
+        function renderAll() {
+            renderDashboard();
+            renderNotesManager();
+            renderConsultas();
+        }
+
+        // --- 1. DASHBOARD ---
+        function renderDashboard() {
+            const totalItems = state.inventory.length;
+            const locatedItems = state.inventory.filter(item => item.UBICADO === 'SI').length;
+            
+            elements.totalItems.textContent = totalItems;
+            elements.locatedItems.textContent = locatedItems;
+            elements.pendingItems.textContent = totalItems - locatedItems;
+            elements.additionalCount.textContent = state.additionalItems.length;
+
+            const areas = [...new Set(state.inventory.map(i => i.areaOriginal))].sort();
+            elements.areaProgress.innerHTML = areas.map(area => {
+                const areaItems = state.inventory.filter(i => i.areaOriginal === area);
+                const total = areaItems.length;
+                if(total===0) return '';
+                const located = areaItems.filter(i => i.UBICADO === 'SI').length;
+                const percent = Math.round((located / total) * 100);
+                const barColor = percent === 100 ? 'bg-green-500' : 'bg-indigo-500';
+                const areaName = state.areaNames[area] || `Área ${area}`;
+                return `
+                    <div class="mb-3">
+                        <div class="flex justify-between mb-1 text-sm font-bold text-gray-700">
+                            <span>${areaName}</span><span>${percent}%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="${barColor} h-2 rounded-full" style="width: ${percent}%"></div>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            const assignedUsersCount = new Set(state.inventory.filter(i=>i.UBICADO==='SI').map(i=>i['NOMBRE DE USUARIO'])).size;
+            
+            elements.generalStats.innerHTML = `
+                <ul class="space-y-2">
+                    <li><i class="fa-solid fa-users text-indigo-400 mr-2"></i> Usuarios con bienes: <strong>${assignedUsersCount}</strong></li>
+                    <li><i class="fa-solid fa-clipboard-list text-yellow-500 mr-2"></i> Notas manuales activas: <strong>${Object.keys(state.notes).length}</strong></li>
+                    <li><i class="fa-solid fa-box-archive text-gray-400 mr-2"></i> Notas resueltas: <strong>${Object.keys(state.archivedNotes||{}).length}</strong></li>
+                </ul>
+            `;
+        }
+
+        // --- 2. GESTOR DE NOTAS ---
+        window.archiveNote = async (clave, isMismatched = false) => {
+            if(isMismatched) {
+                return showToast('Los bienes fuera de área no se pueden archivar, deben regularizarse reubicándolos.', 'warning');
+            }
+            await safeSaveState(s => {
+                if(!s.archivedNotes) s.archivedNotes = {};
+                s.archivedNotes[clave] = s.notes[clave];
+                delete s.notes[clave];
+            });
+            renderNotesManager();
+            showToast('Nota resuelta y archivada.', 'success');
+        };
+
+        window.unarchiveNote = async (clave) => {
+            await safeSaveState(s => {
+                s.notes[clave] = s.archivedNotes[clave];
+                delete s.archivedNotes[clave];
+            });
+            renderNotesManager();
+            showToast('Nota devuelta a activas.', 'info');
+        };
+
+        function getActiveNotesData() {
+            let activeNotesData = [];
+            
+            // 1. Notas manuales
+            Object.keys(state.notes).forEach(clave => {
+                const item = state.inventory.find(i => i['CLAVE UNICA'] === clave) || state.additionalItems.find(i => i.claveAsignada === clave || i.clave === clave);
+                if(item) {
+                    activeNotesData.push({
+                        clave: clave,
+                        desc: item.DESCRIPCION || item.descripcion || 'Desconocido',
+                        serie: item.SERIE || item.serie || 'S/S',
+                        userArea: `${item['NOMBRE DE USUARIO'] || item.usuario || 'N/A'}`,
+                        text: state.notes[clave],
+                        isMismatched: false
+                    });
+                }
+            });
+
+            // 2. Bienes Fuera de Área (Mismatched)
+            state.inventory.forEach(item => {
+                if(item.UBICADO === 'SI' && item.areaIncorrecta) {
+                    const owner = state.resguardantes.find(u => u.name === item['NOMBRE DE USUARIO']);
+                    activeNotesData.push({
+                        clave: item['CLAVE UNICA'],
+                        desc: item.DESCRIPCION || 'Desconocido',
+                        serie: item.SERIE || 'S/S',
+                        userArea: `${item['NOMBRE DE USUARIO']} (Área ${owner ? owner.area : '?'})`,
+                        text: `⚠️ BIEN FUERA DE ÁREA. Pertenece al Área ${item.areaOriginal}. Se requiere regularizar.`,
+                        isMismatched: true
+                    });
+                }
+            });
+
+            return activeNotesData;
+        }
+
+        function renderNotesManager() {
+            const activeNotesData = getActiveNotesData();
+
+            elements.activeNotesList.innerHTML = activeNotesData.length ? activeNotesData.map(data => {
+                const btnHtml = data.isMismatched ? 
+                    `<span class="text-xs text-red-500 font-bold">Regularizar</span>` : 
+                    `<button onclick="archiveNote('${data.clave}')" class="px-3 py-1.5 bg-green-100 text-green-700 hover:bg-green-200 rounded-lg font-bold text-xs"><i class="fa-solid fa-check mr-1"></i>Resolver</button>`;
+                
+                const bgClass = data.isMismatched ? 'bg-red-50' : 'hover:bg-yellow-50';
+
+                return `
+                    <tr class="${bgClass} transition-colors border-b border-gray-100">
+                        <td class="px-4 py-3 font-mono font-bold text-indigo-600">${data.clave}</td>
+                        <td class="px-4 py-3"><p class="font-bold text-gray-800">${data.desc}</p><p class="text-xs text-gray-500">Ser: ${data.serie}</p></td>
+                        <td class="px-4 py-3 text-gray-700 italic">${data.text}</td>
+                        <td class="px-4 py-3 text-center">${btnHtml}</td>
+                    </tr>`;
+            }).join('') : '<tr><td colspan="4" class="text-center py-6 text-gray-400 italic font-medium">No hay notas activas ni bienes fuera de área.</td></tr>';
+
+            const archKeys = Object.keys(state.archivedNotes || {});
+            elements.archivedNotesList.innerHTML = archKeys.length ? archKeys.map(clave => {
+                return `
+                    <tr class="hover:bg-gray-100 border-b border-gray-100">
+                        <td class="px-4 py-3 font-mono text-gray-500">${clave}</td>
+                        <td class="px-4 py-3 text-gray-500 line-through">${state.archivedNotes[clave]}</td>
+                        <td class="px-4 py-3 text-center"><button onclick="unarchiveNote('${clave}')" class="px-3 py-1.5 bg-gray-200 text-gray-600 hover:bg-gray-300 rounded-lg font-bold text-xs"><i class="fa-solid fa-rotate-left"></i></button></td>
+                    </tr>`;
+            }).join('') : '<tr><td colspan="3" class="text-center py-4 text-gray-400 italic font-medium">No hay historial.</td></tr>';
+        }
+
+        // --- 3. CONSULTAS UNIFICADAS ---
+        function renderConsultas() {
+            const term = elements.consultaSearch.value.trim().toLowerCase();
+            const tbody = elements.consultasTable;
+            
+            const combInv = state.inventory.map(i => ({...i, _type: 'Institucional', _clave: i['CLAVE UNICA'], _desc: i.DESCRIPCION, _serie: i.SERIE, _user: i['NOMBRE DE USUARIO'], _loc: i.ubicacionEspecifica, _status: i.UBICADO==='SI'?'Ubicado':'Pendiente'}));
+            const combAdic = state.additionalItems.map(i => ({...i, _type: 'Adicional', _clave: i.claveAsignada || i.clave || 'S/C', _desc: i.descripcion, _serie: i.serie, _user: i.usuario, _loc: i.ubicacionEspecifica, _status: 'Adicional'}));
+            
+            let all = [...combInv, ...combAdic];
+            if(term) {
+                all = all.filter(i => 
+                    String(i._clave||'').toLowerCase().includes(term) || 
+                    String(i._desc||'').toLowerCase().includes(term) || 
+                    String(i._serie||'').toLowerCase().includes(term) || 
+                    String(i._user||'').toLowerCase().includes(term)
+                );
+            }
+            
+            all = all.slice(0, 100); 
+
+            tbody.innerHTML = all.length ? all.map(i => {
+                const isAdic = i._type === 'Adicional';
+                const bgType = isAdic ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800';
+                const bgStatus = i._status === 'Ubicado' ? 'bg-green-100 text-green-700' : (i._status==='Pendiente' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700');
+                
+                return `
+                    <tr class="hover:bg-gray-50 border-b border-gray-100">
+                        <td class="px-4 py-3 font-mono font-bold text-indigo-700">${i._clave}</td>
+                        <td class="px-4 py-3 font-medium text-gray-800">${i._desc}</td>
+                        <td class="px-4 py-3 text-gray-500">${i._serie || '-'}</td>
+                        <td class="px-4 py-3 font-bold text-gray-700">${i._user || '-'}</td>
+                        <td class="px-4 py-3 text-gray-500">${i._loc || '-'}</td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider block mb-1 ${bgType}">${i._type}</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider block ${bgStatus}">${i._status}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <button onclick="showConsultaDetail('${i._clave}', ${isAdic})" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-indigo-100 text-gray-500 hover:text-indigo-600 transition-colors"><i class="fa-solid fa-eye"></i></button>
+                        </td>
+                    </tr>`;
+            }).join('') : '<tr><td colspan="7" class="text-center py-10 text-gray-400 font-bold text-lg"><i class="fa-solid fa-magnifying-glass mb-2 block text-2xl"></i>No se encontraron resultados</td></tr>';
+        }
+        elements.consultaSearch.addEventListener('input', renderConsultas);
+
+        window.showConsultaDetail = (clave, isAdic) => {
+            const item = isAdic ? state.additionalItems.find(i=>i.claveAsignada===clave || i.clave===clave) : state.inventory.find(i=>i['CLAVE UNICA']===clave);
+            if(!item) return;
+            const content = elements.itemDetailsModal.content;
+            document.getElementById('item-details-title').textContent = 'Detalles del Bien (Consulta)';
+            
+            content.innerHTML = `
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <p class="mb-2"><span class="text-xs font-bold text-gray-400 uppercase block">Clave</span><span class="font-mono text-lg text-indigo-700 font-black">${clave}</span></p>
+                    <p class="mb-2"><span class="text-xs font-bold text-gray-400 uppercase block">Descripción</span><span class="font-bold text-gray-800">${item.DESCRIPCION || item.descripcion}</span></p>
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <p><span class="text-xs font-bold text-gray-400 uppercase block">Marca</span><span class="text-gray-700">${item.MARCA || item.marca || '-'}</span></p>
+                        <p><span class="text-xs font-bold text-gray-400 uppercase block">Serie</span><span class="text-gray-700 font-mono">${item.SERIE || item.serie || '-'}</span></p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-gray-200">
+                        <p><span class="text-xs font-bold text-gray-400 uppercase block">Usuario / Área</span><span class="font-bold text-indigo-900">${item['NOMBRE DE USUARIO'] || item.usuario || 'Sin asignar'}</span></p>
+                        <p class="mt-1"><span class="text-xs font-bold text-gray-400 uppercase block">Ubicación Física</span><span class="text-gray-700">${item.ubicacionEspecifica || '-'}</span></p>
+                    </div>
+                </div>
+            `;
+            elements.itemDetailsModal.modal.classList.add('show');
+        };
+
+        // --- 4. EXPORTACIÓN A EXCEL ---
+        function populateFilters() {
+            const areas = [...new Set([...state.inventory.map(i=>i.areaOriginal), ...state.resguardantes.map(u=>u.area)])].filter(Boolean).sort();
+            elements.reportAreaFilter.innerHTML = '<option value="all">Todas las áreas</option>' + areas.map(a => `<option value="${a}">${state.areaNames[a] || 'Área '+a}</option>`).join('');
+            
+            const updateUsers = () => {
+                const sel = elements.reportAreaFilter.value;
+                let users = state.resguardantes;
+                if(sel !== 'all') users = users.filter(u => u.area === sel);
+                elements.reportUserFilter.innerHTML = '<option value="all">Todos los usuarios</option>' + users.sort((a,b)=>a.name.localeCompare(b.name)).map(u => `<option value="${u.name}">${u.name}</option>`).join('');
+            };
+            elements.reportAreaFilter.onchange = updateUsers;
+            updateUsers();
+        }
+
+        elements.exportXlsxBtn.onclick = () => {
+            if(state.inventory.length === 0 && state.additionalItems.length === 0) return showToast('No hay datos.', 'warning');
+            elements.loadingOverlay.classList.add('show');
+            document.getElementById('loading-text').textContent = "Generando Excel...";
+
+            setTimeout(() => {
+                try {
+                    const getLoc = (i) => {
+                        const uName = i['NOMBRE DE USUARIO'] || i.usuario;
+                        const u = state.resguardantes.find(r => r.name === uName);
+                        if(!u || !u.locationDetails || !u.locationDetails[i.ubicacionEspecifica]) return { edificio: 'N/A', piso: 'N/A' };
+                        return u.locationDetails[i.ubicacionEspecifica];
+                    };
+                    
+                    const mapRow = (i) => {
+                        const loc = getLoc(i);
+                        const isAdic = i._type === 'adic';
+                        const c = isAdic ? i.claveAsignada : i['CLAVE UNICA'];
+                        return {
+                            'Clave Única': c || '',
+                            'Descripción': i.DESCRripcion || i.DESCRIPCION || i.descripcion || '',
+                            'Marca': i.MARCA || i.marca || '',
+                            'Modelo': i.MODELO || i.modelo || '',
+                            'Serie': i.SERIE || i.serie || '',
+                            'Área Original': i.areaOriginal || '',
+                            'Usuario Asignado': i['NOMBRE DE USUARIO'] || i.usuario || '',
+                            'Ubicación': i.ubicacionEspecifica || '',
+                            'Edificio': loc.edificio || '',
+                            'Piso': loc.piso || '',
+                            'Ubicado Por': i.ubicadoPor || '',
+                            'Requiere Etiqueta': isAdic ? 'N/A' : (i.RE_ETIQUETADO === 'SI' ? 'SÍ' : 'NO'),
+                            'Nota Activa': state.notes[c] || '',
+                            'Fuera de Área': (!isAdic && i.UBICADO === 'SI' && i.areaIncorrecta) ? 'SÍ' : 'NO'
+                        };
+                    };
+
+                    let invRows = state.inventory.map(i => { i._type='inv'; return mapRow(i); });
+                    let adicCamara = state.additionalItems.filter(i => i.posesion === 'Cámara' && i.personal !== 'Si').map(i => { i._type='adic'; return mapRow(i); });
+                    let adicArrend = state.additionalItems.filter(i => i.posesion === 'Arrendamiento').map(i => { i._type='adic'; return mapRow(i); });
+                    let adicPers = state.additionalItems.filter(i => i.personal === 'Si').map(i => { i._type='adic'; return mapRow(i); });
+
+                    // Filtros
+                    const selArea = elements.reportAreaFilter.value;
+                    const selUser = elements.reportUserFilter.value;
+
+                    if(selArea !== 'all') {
+                        invRows = invRows.filter(i=>i['Área Original'] === selArea);
+                        const usersInArea = state.resguardantes.filter(u=>u.area === selArea).map(u=>u.name);
+                        adicCamara = adicCamara.filter(i=>usersInArea.includes(i['Usuario Asignado']));
+                        adicArrend = adicArrend.filter(i=>usersInArea.includes(i['Usuario Asignado']));
+                        adicPers = adicPers.filter(i=>usersInArea.includes(i['Usuario Asignado']));
+                    }
+                    if(selUser !== 'all') {
+                        invRows = invRows.filter(i=>i['Usuario Asignado'] === selUser);
+                        adicCamara = adicCamara.filter(i=>i['Usuario Asignado'] === selUser);
+                        adicArrend = adicArrend.filter(i=>i['Usuario Asignado'] === selUser);
+                        adicPers = adicPers.filter(i=>i['Usuario Asignado'] === selUser);
+                    }
+
+                    const wb = XLSX.utils.book_new();
+                    if(invRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invRows), "Bienes Inventario");
+                    if(adicCamara.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(adicCamara), "Adicionales Cámara");
+                    if(adicArrend.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(adicArrend), "Adic. Arrendamiento");
+                    if(adicPers.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(adicPers), "Bienes Personales");
+
+                    XLSX.writeFile(wb, `Inventario_Reporte_${new Date().toISOString().slice(0,10)}.xlsx`);
+                    showToast('Archivo Excel exportado con éxito', 'success');
+                } catch (error) {
+                    showToast('Error al exportar Excel', 'error');
+                } finally {
+                    elements.loadingOverlay.classList.remove('show');
+                }
+            }, 150);
+        };
+
+        // --- 5. LÓGICA DE REPORTES PDF ---
+        function getLocalDate() {
+            const date = new Date();
+            return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+        }
+
+        elements.reportBtns.forEach(btn => {
+            btn.onclick = () => {
+                const type = btn.dataset.reportType;
+                
+                if (type === 'individual_resguardo') {
+                    if(elements.reportUserFilter.value === 'all') return showToast('Selecciona un Usuario Primero', 'warning');
+                    pendingPrintType = type;
+                    elements.askAdicionalesModal.modal.classList.add('show');
+                } else {
+                    showPreprintModal(type);
+                }
+            };
+        });
+
+        // Handler Ask Adicionales
+        elements.askAdicionalesModal.btnCancel.onclick = () => elements.askAdicionalesModal.modal.classList.remove('show');
+        elements.askAdicionalesModal.btnNo.onclick = () => {
+            elements.askAdicionalesModal.modal.classList.remove('show');
+            showPreprintModal(pendingPrintType, { includeAdicionales: false });
+        };
+        elements.askAdicionalesModal.btnSi.onclick = () => {
+            elements.askAdicionalesModal.modal.classList.remove('show');
+            showPreprintModal(pendingPrintType, { includeAdicionales: true });
+        };
+
+        function showPreprintModal(reportType, data = {}) {
+            const { modal, title, dateInput, areaInput, responsableInput, usuarioInput, cargoInput } = elements.preprintModal;
+            
+            const selectedArea = elements.reportAreaFilter.value;
+            const selectedUser = elements.reportUserFilter.value;
+            
+            dateInput.value = getLocalDate();
+            areaInput.value = selectedArea !== 'all' ? (state.areaNames[selectedArea] || `ÁREA ${selectedArea}`) : '';
+            usuarioInput.value = selectedUser !== 'all' ? selectedUser : '';
+            cargoInput.value = 'Responsable de Área';
+            
+            // Intentar adivinar el responsable si hay un área seleccionada
+            if(selectedArea !== 'all') {
+                const reps = state.resguardantes.filter(u=>u.area === selectedArea);
+                responsableInput.value = reps.length > 0 ? reps[0].name : '';
+            } else {
+                responsableInput.value = '';
+            }
+
+            modal.dataset.reportType = reportType;
+            modal.dataset.includeAdicionales = data.includeAdicionales ? 'true' : 'false';
+            modal.classList.add('show');
+        }
+
+        elements.preprintModal.cancelBtn.onclick = () => elements.preprintModal.modal.classList.remove('show');
+        
+        elements.preprintModal.confirmBtn.onclick = () => {
+            const opt = {
+                date: elements.preprintModal.dateInput.value,
+                areaName: elements.preprintModal.areaInput.value,
+                responsable: elements.preprintModal.responsableInput.value,
+                usuario: elements.preprintModal.usuarioInput.value,
+                cargo: elements.preprintModal.cargoInput.value,
+                showEntrega: elements.preprintModal.showEntrega.checked,
+                showRecibe: elements.preprintModal.showRecibe.checked
+            };
+            
+            const type = elements.preprintModal.modal.dataset.reportType;
+            const includeAdic = elements.preprintModal.modal.dataset.includeAdicionales === 'true';
+            
+            elements.preprintModal.modal.classList.remove('show');
+            
+            if(type === 'individual_resguardo') generateResguardoIndividual(opt, includeAdic);
+            if(type === 'adicionales_global') generateAdicionalesGlobal(opt);
+            if(type === 'simple_pending') generatePendientes(opt);
+            if(type === 'active_notes') generateActiveNotesReport(opt);
+        };
+
+        function setPrintVisibility(templateId, opt) {
+            document.querySelectorAll('.print-page').forEach(p => p.classList.remove('active'));
+            const page = document.getElementById(templateId);
+            page.classList.add('active');
+            
+            // Firmas
+            const boxEntrega = page.querySelector('.print-signature-box:nth-child(1)');
+            const boxRecibe = page.querySelector('.print-signature-box:nth-child(2)');
+            const container = page.querySelector('.print-signatures');
+            
+            if(boxEntrega) boxEntrega.style.display = opt.showEntrega ? 'block' : 'none';
+            if(boxRecibe) boxRecibe.style.display = opt.showRecibe ? 'block' : 'none';
+            if(container) container.style.justifyContent = (opt.showEntrega !== opt.showRecibe) ? 'center' : 'space-around';
+            
+            window.print();
+        }
+
+        function buildTableRow(item, isAdic) {
+            const clave = isAdic ? (item.claveAsignada || item.clave || 'S/C') : item['CLAVE UNICA'];
+            const desc = isAdic ? item.descripcion : item.DESCRIPCION;
+            const marca = isAdic ? item.marca : item.MARCA;
+            const modelo = isAdic ? item.modelo : item.MODELO;
+            const serie = isAdic ? item.serie : item.SERIE;
+            const area = isAdic ? item.area : item.areaOriginal;
+            const user = isAdic ? item.usuario : item['NOMBRE DE USUARIO'];
+            
+            let tipo = 'Institucional';
+            let asterisk = '';
+            if(isAdic) {
+                if(item.posesion === 'Arrendamiento') tipo = 'Arrendamiento';
+                else if(item.personal === 'Si') {
+                    tipo = 'Personal';
+                    if(item.tieneFormatoEntrada === false) asterisk = ' <strong>*</strong>';
+                }
+                else tipo = item.posesion || 'Cámara';
+            }
+
+            return `<tr>
+                <td class="col-num"></td>
+                <td class="col-clave">${clave}</td>
+                <td class="col-desc">${desc || ''}${asterisk}</td>
+                <td class="col-marca">${marca || ''}</td>
+                <td class="col-modelo">${modelo || ''}</td>
+                <td class="col-serie">${serie || ''}</td>
+                <td class="col-area">${area || ''}</td>
+                <td class="col-usuario">${user || ''}</td>
+                <td class="col-status">${tipo}</td>
+            </tr>`;
+        }
+
+        function generateResguardoIndividual(opt, includeAdic) {
+            document.getElementById('print-resguardo-title').textContent = 'Resguardo Individual';
+            document.getElementById('print-resguardo-area').textContent = opt.areaName;
+            document.getElementById('print-resguardo-date').textContent = opt.date;
+
+            // Determinar si quien recibe es el responsable de área (para cambiar el texto legal)
+            const isResponsable = (opt.responsable && opt.usuario && opt.responsable.toUpperCase() === opt.usuario.toUpperCase());
+            
+            let textLegal = '';
+            if(isResponsable) {
+                textLegal = `Quedo enterado, <strong>${opt.usuario}</strong> que los Bienes Muebles que se encuentran listados en el presente resguardo, están a partir de la firma del mismo, bajo mi buen uso, custodia, vigilancia y conservación, en caso de daño, robo o extravío, se deberá notificar de inmediato al Área Administrativa o Comisión para realizar el trámite administrativo correspondiente. Por ningún motivo se podrá cambiar o intercambiar los bienes sin previa solicitud y autorización del Área Administrativa o Comisión.`;
+            } else {
+                textLegal = `Quedo enterado, <strong>${opt.usuario}</strong> que los Bienes Muebles que se encuentran listados en el presente resguardo, están a partir de la firma del mismo, bajo mi buen uso, custodia, vigilancia y conservación, en caso de daño, robo o extravío, deberé notificar al jefe inmediato del Área Administrativa o Comisión para realizar el trámite administrativo correspondiente. Por ningún motivo se podrá cambiar o intercambiar los bienes sin previa solicitud y autorización del jefe inmediato y/o responsable del inventario.`;
+            }
+            document.getElementById('print-resguardo-text').innerHTML = textLegal;
+
+            // Filtrar bienes
+            let invItems = state.inventory.filter(i => i['NOMBRE DE USUARIO'] === elements.reportUserFilter.value && i.UBICADO === 'SI');
+            let adicItems = includeAdic ? state.additionalItems.filter(i => i.usuario === elements.reportUserFilter.value) : [];
+
+            let rowsHtml = invItems.map(i => buildTableRow(i, false)).join('');
+            rowsHtml += adicItems.map(i => buildTableRow(i, true)).join('');
+            
+            document.querySelector('#print-resguardo-table tbody').innerHTML = rowsHtml;
+
+            const total = invItems.length + adicItems.length;
+            document.getElementById('print-resguardo-count').textContent = `Total de Bienes: ${total}`;
+
+            const hasPersonalWithoutFormat = adicItems.some(i => i.personal === 'Si' && i.tieneFormatoEntrada === false);
+            document.getElementById('print-resguardo-note').innerHTML = hasPersonalWithoutFormat ? '* Favor de realizar las entradas correspondientes para regularizar los bienes personales.' : '';
+
+            // Firmas
+            document.getElementById('print-resguardo-entrega-name').textContent = opt.responsable || ''; // Quien entrega (Responsable del área)
+            document.getElementById('print-resguardo-recibe-name').textContent = opt.usuario || ''; // Quien recibe (Usuario)
+            document.getElementById('print-resguardo-recibe-cargo').textContent = opt.cargo || '';
+
+            setPrintVisibility('print-resguardo', opt);
+        }
+
+        function generateAdicionalesGlobal(opt) {
+            document.getElementById('print-resguardo-title').textContent = 'Mobiliario y Equipo Ubicado de Manera Adicional Global';
+            document.getElementById('print-resguardo-area').textContent = opt.areaName;
+            document.getElementById('print-resguardo-date').textContent = opt.date;
+
+            document.getElementById('print-resguardo-text').innerHTML = `A continuación se enlistan los bienes ubicados de manera adicional, por lo que quedo enterado de realizar las entradas correspondientes de los bienes personales, así como regularizar los bienes procedentes de otras áreas.`;
+
+            let adicItems = state.additionalItems;
+            if(elements.reportAreaFilter.value !== 'all') {
+                const usersInArea = state.resguardantes.filter(u=>u.area===elements.reportAreaFilter.value).map(u=>u.name);
+                adicItems = adicItems.filter(i=>usersInArea.includes(i.usuario));
+            }
+            if(elements.reportUserFilter.value !== 'all') {
+                adicItems = adicItems.filter(i=>i.usuario === elements.reportUserFilter.value);
+            }
+
+            document.querySelector('#print-resguardo-table tbody').innerHTML = adicItems.map(i => buildTableRow(i, true)).join('');
+            
+            document.getElementById('print-resguardo-count').textContent = `Total de Bienes: ${adicItems.length}`;
+            const hasPersonalWithoutFormat = adicItems.some(i => i.personal === 'Si' && i.tieneFormatoEntrada === false);
+            document.getElementById('print-resguardo-note').innerHTML = hasPersonalWithoutFormat ? '* Favor de realizar las entradas correspondientes para regularizar los bienes personales.' : '';
+
+            document.getElementById('print-resguardo-entrega-name').textContent = opt.responsable || '';
+            document.getElementById('print-resguardo-recibe-name').textContent = opt.usuario || '';
+            document.getElementById('print-resguardo-recibe-cargo').textContent = opt.cargo || '';
+
+            setPrintVisibility('print-resguardo', opt);
+        }
+
+        function generatePendientes(opt) {
+            document.getElementById('print-pending-area').textContent = opt.areaName;
+            document.getElementById('print-pending-date').textContent = opt.date;
+
+            let pendingItems = state.inventory.filter(i => i.UBICADO === 'NO');
+            if(elements.reportAreaFilter.value !== 'all') {
+                pendingItems = pendingItems.filter(i => i.areaOriginal === elements.reportAreaFilter.value);
+            }
+
+            document.querySelector('#print-pending-table tbody').innerHTML = pendingItems.map(i => `<tr>
+                <td class="col-num"></td>
+                <td class="col-clave">${i['CLAVE UNICA']}</td>
+                <td class="col-desc">${i.DESCRIPCION || ''}</td>
+                <td class="col-marca">${i.MARCA || ''}</td>
+                <td class="col-modelo">${i.MODELO || ''}</td>
+                <td class="col-serie">${i.SERIE || ''}</td>
+                <td class="col-area">${i.areaOriginal || ''}</td>
+            </tr>`).join('');
+
+            document.getElementById('print-pending-count').textContent = `Total de Bienes Pendientes: ${pendingItems.length}`;
+
+            document.getElementById('print-pending-entrega-name').textContent = opt.responsable || '';
+            document.getElementById('print-pending-recibe-name').textContent = opt.usuario || '';
+            document.getElementById('print-pending-recibe-cargo').textContent = opt.cargo || '';
+
+            setPrintVisibility('print-simple-pending', opt);
+        }
+
+        function generateActiveNotesReport(opt) {
+            document.getElementById('print-notes-date').textContent = opt.date;
+
+            const activeNotesData = getActiveNotesData();
+
+            document.querySelector('#print-notes-table tbody').innerHTML = activeNotesData.map(d => `<tr>
+                <td class="col-clave font-bold">${d.clave}</td>
+                <td class="col-desc"><b>${d.desc}</b><br>Ser: ${d.serie}</td>
+                <td class="col-area">${d.userArea}</td>
+                <td>${d.text}</td>
+            </tr>`).join('');
+
+            document.getElementById('print-notes-count').textContent = `Total de Observaciones: ${activeNotesData.length}`;
+
+            document.querySelectorAll('.print-page').forEach(p => p.classList.remove('active'));
+            document.getElementById('print-active-notes').classList.add('active');
+            window.print();
+        }
+
+        // --- 7. AJUSTES (Backup DB) ---
+        elements.exportBtn.onclick = async () => {
+            elements.loadingOverlay.classList.add('show');
+            document.getElementById('loading-text').textContent = 'Generando respaldo ZIP completo...';
+            try {
+                const zip = new JSZip();
+                zip.file("session.json", JSON.stringify(state));
+                const photos = await photoDB.getAllItems('photos');
+                if(photos.length) { const pFold = zip.folder("photos"); photos.forEach(p => pFold.file(p.key, p.value)); }
+                const content = await zip.generateAsync({type:"blob"});
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(content);
+                a.download = `Respaldo_Inventario_PC_${new Date().toISOString().slice(0,10)}.zip`;
+                a.click();
+            } catch(e) { showToast('Error al exportar', 'error'); }
+            elements.loadingOverlay.classList.remove('show');
+        };
+
+        elements.clearBtn.onclick = () => {
+            if(confirm('⚠️ ¿Estás absolutamente seguro? Esto eliminará todos los datos de esta computadora. Asegúrate de tener un respaldo.')) {
+                indexedDB.deleteDatabase('InventarioProPhotosDB');
+                window.location.reload();
+            }
+        };
+
+        document.querySelectorAll('.fa-xmark, button[id$="-close-btn"], button[id$="-cancel-btn"]').forEach(btn => {
+            if(!btn.id.includes('preprint') && !btn.id.includes('ask-cancel')) {
+                btn.addEventListener('click', e => {
+                    const m = e.target.closest('.modal-overlay');
+                    if(m) m.classList.remove('show');
+                });
+            }
+        });
+
+        elements.tabsContainer.addEventListener('click', e => {
+            const btn = e.target.closest('.tab-btn');
+            if(btn && btn.dataset.tab) changeTab(btn.dataset.tab);
+        });
+
+        elements.refreshBtn.addEventListener('click', refreshData);
+
+        photoDB.init().then(() => {
+            refreshData().then(() => {
+                changeTab('dashboard');
+            });
+        }).catch(() => showToast('Error conectando a Base de Datos Local', 'error'));
+
+    });
+</script>
+</body>
+</html>
